@@ -18,6 +18,6 @@
   (ppx_deriving_hash (>= 0.1.2))
   (ppx_yojson_conv (>= 0.15.1))
   re
-  cmdliner
+  (cmdliner (>= 2.0))
   globlon
   (spectrum (>= 0.7.0))))

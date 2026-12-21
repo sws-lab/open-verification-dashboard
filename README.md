@@ -101,22 +101,7 @@ Follow the instructions on the [installation page](https://mopsa.gitlab.io/mopsa
 
 #### Installing Goblint
 
-Dashboard output is not yet incorporated into the main Goblint repository. To
-use Goblint with the dashboard, clone this fork:
-
-```bash
-git clone -b checks https://github.com/Robotechnic/analyzer.git
-```
-
-Then choose one of the following options:
-
-- Follow the [installation instructions](https://github.com/goblint/analyzer#installing) in the "Installing" section of the README. In this case, Goblint will be installed in a separate switch, which may be less convenient for development.
-- Install Goblint in the current opam switch by running the following commands in the root of the cloned repository:
-
-```bash
-make deps
-make install
-```
+Follow the [installation instructions](https://github.com/goblint/analyzer#installing) in the "Installing" section of the README.
 
 #### Running the examples
 

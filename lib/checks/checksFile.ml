@@ -62,3 +62,29 @@ let filter_checks (checks : Check.t list)
         (fun (check : Check.t) ->
           Hashtbl.mem error_category_set check.category)
         checks
+
+module Prepared = struct
+  type t = {
+    name : string;
+    checks : Check.t list;
+    coverage : Coverage.t option;
+  }
+end
+
+(** Apply category filters only to ordinary checks. *)
+let prepare ?(err = Format.err_formatter) ?(collect_coverage = true) ~match_range (report : t) categories : Prepared.t =
+  let on_duplicate category range =
+    Format.fprintf err "%s: duplicate %s coverage record at %a@."
+      report.name (Category.to_string category) Range.pp range
+  in
+  let on_conflict range =
+    Format.fprintf err "%s: coverage conflict at %a (Reachable without Executable)@."
+      report.name Range.pp range
+  in
+  let coverage, ordinary =
+    if collect_coverage then
+      Coverage.extract ~match_range ~on_duplicate ~on_conflict report.checks
+    else
+      None, List.filter (fun (check : Check.t) -> not (Category.is_coverage check.category)) report.checks
+  in
+  { name = report.name; checks = filter_checks ordinary categories; coverage }

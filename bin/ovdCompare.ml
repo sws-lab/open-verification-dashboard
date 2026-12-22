@@ -1,6 +1,6 @@
 open Ovd_comparison
 
-let compare ~checks_files ~filter_category ~filter_path ~match_range ~format =
+let compare ~checks_files ~filter_category ~filter_path ~no_coverage ~match_range ~format =
   let reset_ppf = Spectrum.prepare_ppf Format.std_formatter in
   match checks_files with
   | []
@@ -21,10 +21,8 @@ let compare ~checks_files ~filter_category ~filter_path ~match_range ~format =
             checks_file.checks
         | None -> checks_file.checks
       in
-      let checks =
-        Ovd_checks.ChecksFile.filter_checks checks filter_category
-      in
-      {checks_file with checks}
+      Ovd_checks.ChecksFile.prepare ~collect_coverage:(not no_coverage)
+        ~match_range {checks_file with checks} filter_category
     in
     let po1 = load_checks checks_file1 in
     let po2 = load_checks checks_file2 in
@@ -82,6 +80,10 @@ let filter_path =
   let doc = "Filter checks to given paths (by glob pattern)." in
   Arg.(value & opt (some string) None & info ["filter-path"] ~doc ~docv:"GLOB")
 
+let no_coverage =
+  let doc = "Skip coverage collection and diagnostics. Coverage records remain excluded from comparison." in
+  Arg.(value & flag & info ["no-coverage"] ~doc)
+
 let match_range =
   let enum =  [
       ("overlap", `Overlap);
@@ -105,5 +107,5 @@ let format =
 let cmd =
   let doc = "Compare OVD checks files." in
   Cmd.make (Cmd.info "compare" ~doc) @@
-  let+ checks_files and+ filter_category and+ filter_path and+ match_range and+ format in
-  compare ~checks_files ~filter_category ~filter_path ~match_range ~format
+  let+ checks_files and+ filter_category and+ filter_path and+ no_coverage and+ match_range and+ format in
+  compare ~checks_files ~filter_category ~filter_path ~no_coverage ~match_range ~format

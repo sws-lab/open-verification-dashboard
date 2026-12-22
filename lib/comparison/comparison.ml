@@ -54,3 +54,36 @@ module type S =
 sig
   val compare: Check.t list -> Check.t list -> Conflict.t list
 end
+
+let compare mode checks1 checks2 =
+  let checks_of_file id (checks: Check.t list) =
+    CategoryFileMap.of_checks checks
+    |> CategoryFileMap.map (List.map (fun check -> (id, check)))
+  in
+  let empty = AnalyzerMap.of_seq (List.to_seq [
+      1, Conflict.ChecksSet.empty;
+      2, Conflict.ChecksSet.empty
+    ]) in
+  let to_conflict category (range, members) =
+    let analyzer_checks =
+      List.fold_left (fun acc (id, check) ->
+          let check = Conflict.ConflictCheck.of_check check in
+          let checks = Conflict.ChecksSet.add check (AnalyzerMap.find id acc) in
+          AnalyzerMap.add id checks acc)
+        empty members
+    in
+    PreConflict.to_conflict { category; range; analyzer_checks }
+  in
+  CategoryFileMap.union (fun _ a b -> Some (List.rev_append a b)) (checks_of_file 1 checks1) (checks_of_file 2 checks2)
+  |> CategoryFileMap.to_rev_seq
+  |> Seq.concat_map (fun ((category, _), checks) ->
+      let groups = RangeGrouping.group mode ~range:(fun (_, (c : Check.t)) -> c.range) checks in
+      (* Preserve the original ordering of ties in the final report. *)
+      let groups =
+        match mode with
+          | `Direct -> List.rev groups
+          | `Overlap -> groups
+      in
+      Seq.map (to_conflict category) (List.to_seq groups))
+  |> List.of_seq
+  |> List.sort Conflict.(fun a b -> Range.compare_overlap a.range b.range)

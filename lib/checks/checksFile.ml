@@ -71,8 +71,25 @@ module Prepared = struct
   }
 end
 
+(** Validate that every ordinary check overlaps a reachable program point.
+    Returns the first validation error, if any. *)
+let validate_checks coverage (report : t) =
+  let lookup = Coverage.lookup `Overlap coverage in
+  let validate (check : Check.t) =
+    let error reason = Some (Format.asprintf "%s: %s at %a for %s" report.name reason Range.pp check.range (Category.to_string check.category))
+    in
+    if Category.is_coverage check.category then
+      None
+    else
+      match lookup check.range with
+      | Live -> None
+      | Unreachable -> error "check at unreachable location"
+      | NotCovered -> error "missing corresponding reachability checks"
+  in
+  List.find_map validate report.checks
+
 (** Apply category filters only to ordinary checks. *)
-let prepare ?(err = Format.err_formatter) ?(collect_coverage = true) ~match_range:(_ : RangeGrouping.mode) (report : t) categories : (Prepared.t, string) result =
+let prepare ?(err = Format.err_formatter) ?(collect_coverage = false) (report : t) categories : (Prepared.t, string) result =
   let on_duplicate category range =
     Format.fprintf err "%s: duplicate %s coverage record at %a@."
       report.name (Category.to_string category) Range.pp range
@@ -88,6 +105,8 @@ let prepare ?(err = Format.err_formatter) ?(collect_coverage = true) ~match_rang
     | Error range ->
       Error (Format.asprintf "%s: Reachable record at %a has no Executable record with the same range" report.name Range.pp range)
     | Ok coverage when Coverage.is_empty coverage ->
-      prepared None
+      Error (report.name ^ ": missing coverage categories (omit --coverage for legacy reports)")
     | Ok coverage ->
-      prepared (Some coverage)
+      match validate_checks coverage report with
+      | Some msg -> Error msg
+      | None -> prepared (Some coverage)

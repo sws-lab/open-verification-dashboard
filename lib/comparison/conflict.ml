@@ -70,6 +70,7 @@ let pp fmt conflict =
 
   match conflict.kind with
   | CoverageDisagreement ->
+      Format.fprintf fmt "Statuses: %a / %a@," Status.pp conflict.status_po1 Status.pp conflict.status_po2;
       if not (ChecksSet.is_empty conflict.from_po1) then
         Format.fprintf fmt
           "@{<#fff>Only ProofObligation 1 checked:@}@, @[<hov 4>%a@]"

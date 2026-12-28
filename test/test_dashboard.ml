@@ -9,11 +9,11 @@ let check ?(file = "main.c") ?(line = 4) ?(span = 0) first last title =
     title file line first file (line + span) last
   |> Yojson.Safe.from_string |> Check.t_of_yojson
 
-let prepare ?collect_coverage ?(match_range = `Direct) ?(categories = []) checks =
+let prepare ?collect_coverage ?(categories = []) checks =
   let buffer = Buffer.create 128 in
   let err = Format.formatter_of_buffer buffer in
   let report = ChecksFile.{ name = "test"; time = 0.; checks } in
-  let result = ChecksFile.prepare ~err ?collect_coverage ~match_range report categories in
+  let result = ChecksFile.prepare ~err ?collect_coverage report categories in
   Format.pp_print_flush err ();
   result, Buffer.contents buffer
 
@@ -27,7 +27,7 @@ let () =
   let expression = check 3 5 "Reachable" in
   let other = check ~file:"other.c" 3 5 "Executable" in
   let checks = [expression; ordinary; statement; other; check 3 5 "Executable"] in
-  let report = prepared checks in
+  let report = prepared ~collect_coverage:true checks in
   let coverage = Option.get report.coverage in
   assert (report.checks = [ordinary]);
   assert (Ranges.elements coverage.reachable = [expression.range]);
@@ -38,28 +38,26 @@ let () =
   assert (lookup `Overlap coverage (check 7 9 "Executable").range = Unreachable);
   assert (lookup `Overlap coverage other.range = Unreachable);
   assert (lookup `Overlap coverage (check 20 21 "Executable").range = NotCovered);
-  let filtered = prepared ~categories:[Category.AssertionFailure] checks in
+  let filtered = prepared ~collect_coverage:true ~categories:[Category.AssertionFailure] checks in
   assert (filtered.checks = [] && filtered.coverage = report.coverage);
-  assert ((prepared ~collect_coverage:false [ordinary]).coverage = None);
   assert ((prepared [ordinary]).coverage = None);
-  assert ((prepared []).coverage = None)
+  assert (Result.is_error (fst (prepare ~collect_coverage:true [ordinary])));
+  assert (Result.is_error (fst (prepare ~collect_coverage:true [])))
 
 let () =
   let r = check 3 5 "Reachable" in
   let expected = Format.asprintf
       "test: Reachable record at %a has no Executable record with the same range" Range.pp r.range in
   List.iter (fun coverage_cat ->
-      List.iter (fun match_range ->
-          let result, log = prepare ~match_range (r :: coverage_cat) in
-          assert (result = Error expected && log = ""))
-        [`Direct; `Overlap])
+      let result, log = prepare ~collect_coverage:true (r :: coverage_cat) in
+      assert (result = Error expected && log = ""))
     [ []; [check 1 12 "Executable"]; [check 3 6 "Executable"];
       [check 2 5 "Executable"]; [check ~file:"other.c" 3 5 "Executable"];
       [check 3 4 "Executable"; check 4 5 "Executable"] ]
 
 let () =
   let e = check 1 5 "Executable" and r = check 1 5 "Reachable" in
-  let result, log = prepare [e; r; e; r] in
+  let result, log = prepare ~collect_coverage:true [e; r; e; r] in
   assert (Ranges.cardinal (Option.get (Result.get_ok result).coverage).reachable = 1);
   assert (log = Format.asprintf
     "test: duplicate Executable coverage record at %a@.test: duplicate Reachable coverage record at %a@."
@@ -70,7 +68,7 @@ let () =
   let a = check 1 5 "Executable" in
   let b = check ~span:1 4 2 "Executable" in
   let c = check ~line:5 1 6 "Executable" in
-  let coverage = Option.get (prepared [c; a; b]).coverage in
+  let coverage = Option.get (prepared ~collect_coverage:true [c; a; b]).coverage in
   assert (Ranges.elements coverage.executable = [a.range; b.range; c.range]);
   assert (lookup `Overlap coverage (check ~line:5 4 5 "Executable").range = Unreachable);
   let ordinary (c : Check.t) = { c with category = Category.DivisionByZero } in
@@ -87,12 +85,63 @@ let () =
   let ordinary = check 1 5 "Division by zero" in
   let reachable = check 7 9 "Reachable" in
   let checks = [reachable; ordinary; reachable; check 1 5 "Executable"] in
-  let result, log = prepare ~collect_coverage:false checks in
+  let result, log = prepare checks in
   let disabled = Result.get_ok result in
   assert (disabled.coverage = None && log = "" && disabled.checks = [ordinary]);
-  let filtered = prepared ~collect_coverage:false ~categories:[Category.AssertionFailure] checks in
+  let filtered = prepared ~categories:[Category.AssertionFailure] checks in
   assert (filtered.checks = []);
-  assert (Result.is_error (fst (prepare ~categories:[Category.AssertionFailure] checks)))
+  assert (Result.is_error (fst (prepare ~collect_coverage:true ~categories:[Category.AssertionFailure] checks)))
+
+let () =
+  let open Ovd_comparison in
+  let executable = check 1 5 "Executable" and reachable = check 1 5 "Reachable" in
+  let live = [executable; reachable] and unreachable = [executable] in
+  let safe = check 1 5 "Division by zero" in
+  let error = {safe with status = `Error} in
+  let compare ~collect_coverage ?(match_range = `Direct) left right =
+    let report name checks = ChecksFile.{ name; time = 0.; checks } in
+    Comparison.compare_reports ~collect_coverage ~match_range ~categories:[]
+      (report "left" left) (report "right" right)
+  in
+  let expect result status =
+    match result with
+    | Ok [conflict] -> assert (conflict.Conflict.status_po1 = status)
+    | _ -> assert false
+  in
+  (* The other analyzer supplies the PO even when this analyzer has no checks. *)
+  let witness = safe :: live in
+  expect (compare ~collect_coverage:true live witness) `Live;
+  expect (compare ~collect_coverage:true unreachable witness) `Unreached;
+  List.iter (fun (checks, status) ->
+      expect (compare ~collect_coverage:true (checks @ live) witness) status;
+      assert (Result.is_error (compare ~collect_coverage:true (checks @ unreachable) witness)))
+    [ [safe], `Safe; [error], `Error; [safe; error], `Warning;
+      [{safe with status = `Warning}], `Warning ];
+  expect (compare ~collect_coverage:false live witness) `Unreached;
+  expect (compare ~collect_coverage:false [] [safe]) `Unreached;
+  let elsewhere = [check 7 9 "Executable"] in
+  assert (Result.is_error (compare ~collect_coverage:true witness elsewhere));
+  List.iter (fun coverage_checks ->
+      let result, _ = prepare ~collect_coverage:true ~categories:[Category.AssertionFailure] (safe :: coverage_checks) in
+      assert (Result.is_error result))
+    [unreachable; elsewhere];
+  (* Coverage categories can span a whole line even in direct comparisons. *)
+  let line = [check 0 7 "Executable"; check 0 7 "Reachable"] in
+  let left = safe :: line in
+  expect (compare ~collect_coverage:true ~match_range:`Direct left left) `Safe;
+  expect (compare ~collect_coverage:true ~match_range:`Direct line witness) `Live;
+  expect (compare ~collect_coverage:true ~match_range:`Overlap line witness) `Live;
+  (* Only the comparison mode determines whether overlapping POs are grouped. *)
+  let shifted = check 2 6 "Division by zero" in
+  let right = shifted :: line in
+  let direct = Result.get_ok (compare ~collect_coverage:true ~match_range:`Direct left right) in
+  let statuses (c : Conflict.t) = c.range, c.status_po1, c.status_po2 in
+  let rows = List.map statuses direct in
+  assert (List.length rows = 2);
+  assert (List.mem (safe.range, `Safe, `Live) rows);
+  assert (List.mem (shifted.range, `Live, `Safe) rows);
+  let overlap = Result.get_ok (compare ~collect_coverage:true ~match_range:`Overlap left right) in
+  assert (List.map statuses overlap = [Range.union safe.range shifted.range, `Safe, `Safe])
 
 let () =
   let open Ovd_comparison in

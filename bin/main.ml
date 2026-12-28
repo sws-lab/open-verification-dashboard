@@ -182,8 +182,11 @@ let () =
   let proofObligations =
     List.map
       (fun report ->
-        Ovd_checks.ChecksFile.prepare ~collect_coverage:(not args.no_coverage)
-          ~match_range:`Overlap report args.filter_error_category)
+        match Ovd_checks.ChecksFile.prepare ~collect_coverage:(not args.no_coverage)
+                ~match_range:`Overlap report args.filter_error_category with
+        | Ok prepared -> prepared
+        | Error msg -> prerr_endline msg; exit 1
+      )
       proofObligations
   in
   let po1 = List.hd proofObligations in

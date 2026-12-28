@@ -60,8 +60,26 @@ The `title` field in the `checks` array can be one of the following categories:
 - `Floating-point overflow`
 - `Incorrect number of arguments`
 - `Invalid shift`
+- `Executable`
+- `Reachable`
 
 Any other value is treated as an invalid check.
+
+### Coverage assumption and preprocessing
+
+**Within a single analyzer's output, every `Reachable` record must have a
+corresponding `Executable` record at exactly the same program point.**
+The file, start line and column, and end line and column must all match.
+Two analyzers may use different source ranges for the same program point,
+but each analyzer must be internally consistent.
+
+The dashboard derives coverage before filtering ordinary categories:
+* A `Reachable` point is live.
+* An `Executable` point without a matching `Reachable` record is unreachable.
+* The dashboard logs if there are duplicates for the same category and range.
+
+An unmatched `Reachable` record causes comparison to fail even when
+ranges overlap. Use `--no-coverage` to skip collection and validation.
 
 ## Usage
 

@@ -24,8 +24,9 @@ let compare ~checks_files ~filter_category ~filter_path ~no_coverage ~match_rang
       Ovd_checks.ChecksFile.prepare ~collect_coverage:(not no_coverage)
         ~match_range {checks_file with checks} filter_category
     in
-    let po1 = load_checks checks_file1 in
-    let po2 = load_checks checks_file2 in
+    let ( let* ) = Result.bind in
+    let* po1 = load_checks checks_file1 in
+    let* po2 = load_checks checks_file2 in
     let conflict =
       match match_range with
       | `Overlap -> OverlapComparison.compare po1.checks po2.checks

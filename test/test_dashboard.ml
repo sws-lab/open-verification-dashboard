@@ -98,3 +98,31 @@ let () =
           ~categories:[Category.AssertionFailure] mode checks in
       assert (filtered.checks = [] && log = ""))
     [`Direct; `Overlap]
+
+let () =
+  let open Ovd_comparison in
+  assert (Status.yojson_of_t `Live = `String "live");
+  assert (Status.meet `Safe `Error = `Live);
+  assert (Status.join `Safe `Error = `Warning);
+  assert (CrossStatus.of_statuses `Live `Live = PositiveAgreement);
+  List.iter (fun status ->
+      let lower, upper = if status = `Unreached then status, `Live else `Live, status in
+      assert (Status.meet `Live status = lower);
+      assert (Status.meet status `Live = lower);
+      assert (Status.join `Live status = upper);
+      assert (Status.join status `Live = upper);
+      assert (CrossStatus.of_statuses `Live status = CoverageDisagreement);
+      assert (CrossStatus.of_statuses status `Live = CoverageDisagreement))
+    [`Unreached; `Safe; `Error; `Warning];
+  let matrix = JointMatrix.create () in
+  JointMatrix.add matrix `Live `Live;
+  assert (JointMatrix.optimistic_status matrix = Some `Live);
+  assert (JointMatrix.pessimistic_status matrix = Some `Live)
+
+let () =
+  (* Summaries can still read reports produced before Live was introduced. *)
+  let open Ovd_comparison in
+  let old = Yojson.Safe.from_string "[[0,0,0,0],[0,0,0,0],[0,0,1,0],[0,0,0,0]]" in
+  let expected = JointMatrix.create () in
+  JointMatrix.add expected `Safe `Safe;
+  assert (JointMatrix.t_of_yojson old = expected)

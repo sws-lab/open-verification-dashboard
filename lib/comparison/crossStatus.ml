@@ -15,10 +15,12 @@ let yojson_of_t = OvdYojson.string_yojson_of_t yojson_of_t
 let of_statuses (status1: Status.t) (status2: Status.t) =
   (* Table 1 from ECOOP 2026 paper. *)
   match status1, status2 with
+  | `Live, `Live
   | `Unreached, `Unreached
   | `Safe, `Safe -> PositiveAgreement
   | `Warning, `Warning
   | `Error, `Error -> NegativeAgreement
+  | `Live, _ | _, `Live
   | `Unreached, _
   | _, `Unreached -> CoverageDisagreement
   | `Warning, (`Safe | `Error)

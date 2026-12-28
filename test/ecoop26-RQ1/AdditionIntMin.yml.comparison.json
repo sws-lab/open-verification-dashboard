@@ -196,7 +196,11 @@
     "optimistic_status": "warning",
     "pessimistic_status": "warning",
     "joint_matrix": [
-      [ 1, 0, 0, 0 ], [ 0, 0, 0, 0 ], [ 0, 0, 1, 0 ], [ 0, 0, 0, 0 ]
+      [ 1, 0, 0, 0, 0 ],
+      [ 0, 0, 0, 0, 0 ],
+      [ 0, 0, 1, 0, 0 ],
+      [ 0, 0, 0, 0, 0 ],
+      [ 0, 0, 0, 0, 0 ]
     ],
     "selectivity1": 0.5,
     "selectivity2": 0.5,
@@ -208,7 +212,11 @@
       "optimistic_status": "warning",
       "pessimistic_status": "warning",
       "joint_matrix": [
-        [ 1, 0, 0, 0 ], [ 0, 0, 0, 0 ], [ 0, 0, 1, 0 ], [ 0, 0, 0, 0 ]
+        [ 1, 0, 0, 0, 0 ],
+        [ 0, 0, 0, 0, 0 ],
+        [ 0, 0, 1, 0, 0 ],
+        [ 0, 0, 0, 0, 0 ],
+        [ 0, 0, 0, 0, 0 ]
       ],
       "selectivity1": 0.5,
       "selectivity2": 0.5,

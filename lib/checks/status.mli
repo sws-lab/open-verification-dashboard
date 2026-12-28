@@ -2,6 +2,7 @@ type t = [
   | `Safe
   | `Warning
   | `Error
+  | `Live
   | `Unreached
 ]
 [@@deriving show, yojson]

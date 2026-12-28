@@ -4,6 +4,7 @@ type t = [
   | `Safe [@name "safe"]
   | `Warning [@name "warning"]
   | `Error [@name "error"]
+  | `Live [@name "live"]
   | `Unreached [@name "none"]
 ]
 [@@deriving show { with_path = false }, yojson]
@@ -17,15 +18,17 @@ let meet x y =
   | other, `Warning -> other
   | `Error, `Error -> `Error
   | `Safe, `Safe -> `Safe
-  | `Error, `Safe
-  | `Safe, `Error
   | `Unreached, _
   | _, `Unreached -> `Unreached
+  | `Live, _ | _, `Live
+  | `Error, `Safe
+  | `Safe, `Error -> `Live
 
 let join x y =
   match x, y with
   | `Unreached, other
   | other, `Unreached -> other
+  | `Live, other | other, `Live -> other
   | `Error, `Error -> `Error
   | `Safe, `Safe -> `Safe
   | `Error, `Safe

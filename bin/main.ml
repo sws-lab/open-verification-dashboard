@@ -5,6 +5,7 @@ type args = {
   proofObligations : Ovd_checks.ChecksFile.t list;
   mutable only : string option;
   mutable output : string option;
+  mutable coverage_mode : Ovd_checks.Coverage.mode;
   mutable exclude_not_found : bool;
   mutable filter_error_category : Ovd_checks.Category.t list;
 }
@@ -48,6 +49,7 @@ let parse_args () =
       (* If set, only output conflicts for the given file *)
       output = None;
       (* If set, the path to the json output file *)
+      coverage_mode = `No;
       exclude_not_found = false;
       (* If set, exclude files with path that can't be matched against the project structure *)
       filter_error_category = [];
@@ -66,6 +68,10 @@ let parse_args () =
       ( "--output",
         Arg.String (fun file -> args.output <- Some file),
         "The path to the json output file" );
+      ( "--coverage",
+        Arg.Symbol (List.map fst Ovd_checks.Coverage.modes,
+          fun mode -> args.coverage_mode <- List.assoc mode Ovd_checks.Coverage.modes),
+        "Ignore coverage (no, default), use it for safety checks (implicit), also compare coverage categories (explicit), or compare only coverage categories (only)." );
       ( "--exclude-not-found",
         Arg.Bool (fun b -> args.exclude_not_found <- b),
         "Exclude not found files from the analysis" );
@@ -174,22 +180,15 @@ let () =
           proofObligations
     | None -> proofObligations
   in
-  let proofObligations =
-    List.map
-      (fun (proofObligation : Ovd_checks.ChecksFile.t) ->
-        let filtered_po =
-          {
-            proofObligation with
-            checks = Ovd_checks.ChecksFile.filter_checks proofObligation.checks args.filter_error_category;
-          }
-        in
-        filtered_po)
-      proofObligations
-  in
   let po1 = List.hd proofObligations in
   let po2 = List.hd (List.tl proofObligations) in
   Format.printf "Comparing proof obligations %s and %s@." po1.name po2.name;
-  let conflict = OverlapComparison.compare po1.checks po2.checks in
+  let conflict =
+    match Comparison.compare_reports ~coverage_mode:args.coverage_mode
+            ~match_range:`Overlap ~categories:args.filter_error_category po1 po2 with
+    | Ok conflicts -> conflicts
+    | Error msg -> prerr_endline msg; exit 1
+  in
   if args.output <> None then (
     let report = Report.create po1.name po2.name in
     List.iter (Report.add_conflict report) conflict;

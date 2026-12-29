@@ -23,6 +23,8 @@ type t =
   | FloatingpointOverflow [@name "Floating-point overflow"]
   | IncorrectNumberOfArguments [@name "Incorrect number of arguments"]
   | InvalidShift [@name "Invalid shift"]
+  | Executable [@name "Executable"]
+  | Reachable [@name "Reachable"]
 [@@deriving yojson, show { with_path = false }, ord, enum]
 
 let equal: t -> t -> bool = (=)
@@ -55,6 +57,8 @@ let of_string s =
   | "floatingpoint_overflow" -> Some FloatingpointOverflow
   | "incorrect_number_of_arguments" -> Some IncorrectNumberOfArguments
   | "invalid_shift" -> Some InvalidShift
+  | "executable" -> Some Executable
+  | "reachable" -> Some Reachable
   | _ -> None
 
 let to_string = function
@@ -80,3 +84,9 @@ let to_string = function
   | FloatingpointOverflow -> "Floating-point overflow"
   | IncorrectNumberOfArguments -> "Incorrect number of arguments"
   | InvalidShift -> "Invalid shift"
+  | Executable -> "Executable"
+  | Reachable -> "Reachable"
+
+let is_coverage = function
+  | Executable | Reachable -> true
+  | _ -> false

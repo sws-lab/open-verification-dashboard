@@ -59,7 +59,11 @@
     "optimistic_status": "safe",
     "pessimistic_status": "safe",
     "joint_matrix": [
-      [ 0, 0, 0, 0 ], [ 0, 0, 0, 0 ], [ 0, 0, 1, 0 ], [ 0, 0, 0, 0 ]
+      [ 0, 0, 0, 0, 0 ],
+      [ 0, 0, 0, 0, 0 ],
+      [ 0, 0, 1, 0, 0 ],
+      [ 0, 0, 0, 0, 0 ],
+      [ 0, 0, 0, 0, 0 ]
     ],
     "selectivity1": 1.0,
     "selectivity2": 1.0,
@@ -71,7 +75,11 @@
       "optimistic_status": "safe",
       "pessimistic_status": "safe",
       "joint_matrix": [
-        [ 0, 0, 0, 0 ], [ 0, 0, 0, 0 ], [ 0, 0, 1, 0 ], [ 0, 0, 0, 0 ]
+        [ 0, 0, 0, 0, 0 ],
+        [ 0, 0, 0, 0, 0 ],
+        [ 0, 0, 1, 0, 0 ],
+        [ 0, 0, 0, 0, 0 ],
+        [ 0, 0, 0, 0, 0 ]
       ],
       "selectivity1": 1.0,
       "selectivity2": 1.0,

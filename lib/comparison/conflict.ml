@@ -48,7 +48,17 @@ type t = {
 }
 [@@deriving yojson]
 
-let pp_kind fmt kind = Format.fprintf fmt "@{<bold>@{<#f00>%a@}@}" CrossStatus.pp kind
+let pp_kind fmt (kind : CrossStatus.t) =
+  let color = match kind with
+    | PositiveAgreement -> "#0f0"
+    | NegativeAgreement
+    | CoverageDisagreement
+    | PrecisionAsymmetry -> "#ff0"
+    | CheckAsymmetry -> "#0ff"
+    | CoverageContradiction
+    | Contradiction -> "#f00"
+  in
+  Format.fprintf fmt "@{<bold>@{<%s>%a@}@}" color CrossStatus.pp kind
 
 let pp fmt conflict =
   Format.fprintf fmt "%a (%a):@.    %a @.    @[<v 2>" pp_kind conflict.kind
@@ -69,7 +79,8 @@ let pp fmt conflict =
   in
 
   match conflict.kind with
-  | CoverageDisagreement ->
+  | CoverageDisagreement | CoverageContradiction | CheckAsymmetry ->
+      Format.fprintf fmt "Statuses: %a / %a@," Status.pp conflict.status_po1 Status.pp conflict.status_po2;
       if not (ChecksSet.is_empty conflict.from_po1) then
         Format.fprintf fmt
           "@{<#fff>Only ProofObligation 1 checked:@}@, @[<hov 4>%a@]"
@@ -77,7 +88,7 @@ let pp fmt conflict =
              ~pp_sep:(fun fmt () -> Format.pp_print_break fmt 0 (-4))
              ConflictCheck.pp)
           (ChecksSet.elements conflict.from_po1) (* TODO: no elements *)
-      else
+      else if not (ChecksSet.is_empty conflict.from_po2) then
         Format.fprintf fmt
           "@{<#fff>Only ProofObligation 2 checked:@}@, @[<hov 4>%a@]"
           (Format.pp_print_list

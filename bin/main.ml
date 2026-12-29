@@ -71,7 +71,7 @@ let parse_args () =
       ( "--coverage",
         Arg.Symbol (List.map fst Ovd_checks.Coverage.modes,
           fun mode -> args.coverage_mode <- List.assoc mode Ovd_checks.Coverage.modes),
-        "Ignore coverage (no, default), use it for ordinary checks (implicit), also compare coverage categories (explicit), or compare only coverage categories (only)." );
+        "Ignore coverage (no, default), use it for safety checks (implicit), also compare coverage categories (explicit), or compare only coverage categories (only)." );
       ( "--exclude-not-found",
         Arg.Bool (fun b -> args.exclude_not_found <- b),
         "Exclude not found files from the analysis" );

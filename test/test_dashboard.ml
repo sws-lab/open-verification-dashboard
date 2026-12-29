@@ -22,26 +22,26 @@ let prepared ?coverage_mode ?categories checks =
   Result.get_ok result
 
 let () =
-  let ordinary = check 3 5 "Division by zero" in
+  let safety = check 3 5 "Division by zero" in
   let statement = check 1 12 "Executable" in
   let expression = check 3 5 "Reachable" in
   let other = check ~file:"other.c" 3 5 "Executable" in
-  let checks = [expression; ordinary; statement; other; check 3 5 "Executable"] in
+  let checks = [expression; safety; statement; other; check 3 5 "Executable"] in
   let report = prepared ~coverage_mode:`Implicit checks in
   let coverage = Option.get report.coverage in
-  assert (report.checks = [ordinary]);
+  assert (report.checks = [safety]);
   assert (Ranges.elements coverage.reachable = [expression.range]);
   assert (Ranges.elements coverage.executable = [statement.range; expression.range; other.range]);
   assert (lookup `Overlap coverage statement.range = Live);
   assert (lookup `Direct coverage statement.range = Unreachable);
-  assert (lookup `Direct coverage ordinary.range = Live);
+  assert (lookup `Direct coverage safety.range = Live);
   assert (lookup `Overlap coverage (check 7 9 "Executable").range = Unreachable);
   assert (lookup `Overlap coverage other.range = Unreachable);
   assert (lookup `Overlap coverage (check 20 21 "Executable").range = NotCovered);
   let filtered = prepared ~coverage_mode:`Implicit ~categories:[Category.AssertionFailure] checks in
   assert (filtered.checks = [] && filtered.coverage = report.coverage);
-  assert ((prepared [ordinary]).coverage = None);
-  assert (Result.is_error (fst (prepare ~coverage_mode:`Implicit [ordinary])));
+  assert ((prepared [safety]).coverage = None);
+  assert (Result.is_error (fst (prepare ~coverage_mode:`Implicit [safety])));
   assert (Result.is_error (fst (prepare ~coverage_mode:`Implicit [])))
 
 let () =
@@ -71,9 +71,9 @@ let () =
   let coverage = Option.get (prepared ~coverage_mode:`Implicit [c; a; b]).coverage in
   assert (Ranges.elements coverage.executable = [a.range; b.range; c.range]);
   assert (lookup `Overlap coverage (check ~line:5 4 5 "Executable").range = Unreachable);
-  let ordinary (c : Check.t) = { c with category = Category.DivisionByZero } in
+  let safety (c : Check.t) = { c with category = Category.DivisionByZero } in
   let verify mode compare expected =
-    let conflicts = compare [ordinary a; ordinary c] [ordinary b] in
+    let conflicts = compare [safety a; safety c] [safety b] in
     let ranges = List.map (fun (c : Ovd_comparison.Conflict.t) -> c.range) conflicts in
     assert (List.length ranges = expected);
     assert (Ranges.equal (Ranges.of_list ranges) (group mode coverage.executable))
@@ -82,12 +82,12 @@ let () =
   verify `Overlap Ovd_comparison.OverlapComparison.compare 1
 
 let () =
-  let ordinary = check 1 5 "Division by zero" in
+  let safety = check 1 5 "Division by zero" in
   let reachable = check 7 9 "Reachable" in
-  let checks = [reachable; ordinary; reachable; check 1 5 "Executable"] in
+  let checks = [reachable; safety; reachable; check 1 5 "Executable"] in
   let result, log = prepare checks in
   let disabled = Result.get_ok result in
-  assert (disabled.coverage = None && log = "" && disabled.checks = [ordinary]);
+  assert (disabled.coverage = None && log = "" && disabled.checks = [safety]);
   let filtered = prepared ~categories:[Category.AssertionFailure] checks in
   assert (filtered.checks = []);
   assert (Result.is_error (fst (prepare ~coverage_mode:`Implicit ~categories:[Category.AssertionFailure] checks)))
@@ -183,9 +183,9 @@ let () =
   let executable = check 1 5 "Executable" in
   (* Presence determines the comparison status regardless of the input kind. *)
   let reachable = { (check 1 5 "Reachable") with status = `Warning } in
-  let ordinary = check 1 5 "Division by zero" in
+  let safety = check 1 5 "Division by zero" in
   let line = [check 0 7 "Executable"; check 0 7 "Reachable"] in
-  let checks = [executable; executable; reachable; ordinary] in
+  let checks = [executable; executable; reachable; safety] in
   let left = prepared ~coverage_mode:`Explicit checks in
   let right = prepared ~coverage_mode:`Explicit line in
   assert (left.checks = checks);
@@ -193,7 +193,7 @@ let () =
   let coverage, safety =
     List.partition (fun (c : Conflict.t) -> Category.is_coverage c.category) direct
   in
-  (* Overlapping coverage makes the missing ordinary PO Live, but direct
+  (* Overlapping coverage makes the missing safety PO Live, but direct
      comparison still distinguishes the two ranges for each coverage category. *)
   assert (List.map (fun (c : Conflict.t) -> c.status_po2) safety = [`Live]);
   assert (List.length coverage = 4);

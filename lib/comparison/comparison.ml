@@ -102,7 +102,7 @@ let compare ?lookup1 ?lookup2 match_range checks1 checks2 =
 
 exception Invalid_coverage of string
 
-(** A missing ordinary PO can only be classified after aligning both reports. *)
+(** A missing safety PO can only be classified after aligning both reports. *)
 let missing_status_lookup (report : ChecksFile.Prepared.t) =
   match report.coverage with
   | None -> None
@@ -125,8 +125,8 @@ let compare_prepared match_range report1 report2 =
   let conflicts = compare ?lookup1 ?lookup2 match_range report1.checks report2.checks in
 
   (* Duplicate coverage records are logged during extraction and collapse in
-     ChecksSet. Keep the no-loss assertion for ordinary checks. *)
-  let count_ordinary acc (check : Check.t) =
+     ChecksSet. Keep the no-loss assertion for safety checks. *)
+  let count_safety acc (check : Check.t) =
     if Category.is_coverage check.category then acc else acc + 1
   in
   let count_compared acc (conflict : Conflict.t) =
@@ -134,7 +134,7 @@ let compare_prepared match_range report1 report2 =
     else acc + Conflict.ChecksSet.cardinal conflict.from_po1 + Conflict.ChecksSet.cardinal conflict.from_po2
   in
   let input_count =
-    List.fold_left count_ordinary 0 report1.checks + List.fold_left count_ordinary 0 report2.checks
+    List.fold_left count_safety 0 report1.checks + List.fold_left count_safety 0 report2.checks
   in
   assert (List.fold_left count_compared 0 conflicts = input_count);
   conflicts

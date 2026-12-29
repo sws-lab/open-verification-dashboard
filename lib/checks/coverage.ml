@@ -33,7 +33,7 @@ let matches match_range ranges range =
     | Some r -> RangeGrouping.matches match_range r range
     | None -> false
 
-(** Returns a function that classifies source ranges (of ordinary category check)
+(** Returns a function that classifies source ranges (of safety category check)
     according to the given coverage information and range matching mode.
     An overlap with live code takes precedence over an overlap with unreachable code (TODO: is this an issue?). *)
 let lookup match_range coverage =

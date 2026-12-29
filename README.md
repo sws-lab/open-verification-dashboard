@@ -76,8 +76,19 @@ Any other value is treated as an invalid check.
 
 ### Coverage assumption and preprocessing
 
-By default, coverage categories are ignored, and missing checks are
-assigned the status `none` (Unreached). Pass `--coverage` to enable coverage-aware comparison.
+Both `ovd compare` and `dashboard` accept `--coverage MODE`.
+
+| Mode | Checks compared | Coverage validation |
+|---|---|---|
+| `no` (default) | Safety checks, with missing checks assigned `none` | Disabled |
+| `implicit` | Safety checks with coverage-aware statuses | Enabled |
+| `explicit` | Coverage-aware safety checks together with `Executable` and `Reachable` | Enabled |
+| `only` | `Executable` and `Reachable` checks only | Enabled |
+
+For example, `ovd compare --coverage explicit --filter-category "Division by zero" a.json b.json`
+compares division checks and both coverage categories in one report.
+Category filters restrict only safety checks. All enabled modes validate
+the original checks before category filtering, including in `only` mode.
 
 Coverage information is processed separately for each analyzer before comparing the reports
 and is independent of the comparison's range matching mode (`--match-range`):
@@ -87,18 +98,18 @@ corresponding `Executable` record at exactly the same program point.** These are
     * An `Executable` and `Reachable` point is live.
     * An `Executable` point without a matching `Reachable` record is unreachable.
 
-2. The status of an ordinary category at a given source range is determined
+2. The status of a safety category at a given source range is determined
 by its collected check outcomes together with the corresponding coverage
-information. Ordinary categories' check ranges are matched against coverage ranges using `overlap` matching. This allows coverage categories and ordinary categories to use different source-range granularities, such as lines and statements. If both live and unreachable points match, the live match takes precedence.
+information. Safety categories' check ranges are matched against coverage ranges using `overlap` matching. This allows coverage categories and safety categories to use different source-range granularities, such as lines and statements. If both live and unreachable points match, the live match takes precedence.
 
-Missing required coverage information and internal conflicts (ordinary
+Missing required coverage information and internal conflicts (safety
 check outcomes at unreachable points) cause comparison to fail.
 
 For `Executable` and `Reachable`, comparison is based solely on the
 presence or absence of records, independently of their reported check
 outcomes. Presence is represented by `safe` and absence by `none`.
 Their comparisons appear in the per-file conflicts and `category_results`.
-Only ordinary checks contribute to `global_result`.
+Only safety checks contribute to `global_result`.
 
 ### Coverage and check classifications
 
@@ -106,8 +117,8 @@ By default, `Unreached` means that an analyzer supplied no corresponding check.
 A missing check paired with `Safe`, `Warning`, or `Error` is a
 `CoverageDisagreement` in either order.
 
-With `--coverage`, `Unreached` means the analyzer classified the location
-as unreachable. The JSON field `kind` then distinguishes these pairs in
+For safety checks in `implicit` and `explicit` modes, `Unreached` means
+the analyzer classified the location as unreachable. The JSON field `kind` then distinguishes these pairs in
 either order. Stored reports retain their original classifications.
 
 | Kind | One verdict | Other verdict |

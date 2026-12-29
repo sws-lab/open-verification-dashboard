@@ -1,3 +1,9 @@
+type mode = [ `No | `Implicit | `Explicit | `Only ]
+
+let modes : (string * mode) list = [
+  "no", `No; "implicit", `Implicit; "explicit", `Explicit; "only", `Only
+]
+
 module Ranges = Set.Make (Range)
 
 type t = {

@@ -1,6 +1,6 @@
 open Ovd_comparison
 
-let compare ~checks_files ~filter_category ~filter_path ~collect_coverage ~match_range ~format =
+let compare ~checks_files ~filter_category ~filter_path ~coverage_mode ~match_range ~format =
   let reset_ppf = Spectrum.prepare_ppf Format.std_formatter in
   match checks_files with
   | []
@@ -26,7 +26,7 @@ let compare ~checks_files ~filter_category ~filter_path ~collect_coverage ~match
     let po1 = load_checks checks_file1 in
     let po2 = load_checks checks_file2 in
     let ( let* ) = Result.bind in
-    let* conflict = Comparison.compare_reports ~collect_coverage ~match_range ~categories:filter_category po1 po2 in
+    let* conflict = Comparison.compare_reports ~coverage_mode ~match_range ~categories:filter_category po1 po2 in
     begin match format with
       | `Json ->
         let report = Report.create po1.name po2.name in
@@ -58,7 +58,7 @@ let filter_category =
         (Category.to_string category, category)
       )
   in
-  let doc = Format.sprintf "Filter checks to given categories, %s." (Arg.doc_alts_enum enum) in (* TODO: format these better *)
+  let doc = Format.sprintf "Filter safety checks to given categories, %s." (Arg.doc_alts_enum enum) in (* TODO: format these better *)
   let category = Arg.enum ~docv:"CATEGORY" enum in
   Arg.(value & opt_all category [] & info ["filter-category"] ~doc)
 
@@ -66,9 +66,10 @@ let filter_path =
   let doc = "Filter checks to given paths (by glob pattern)." in
   Arg.(value & opt (some string) None & info ["filter-path"] ~doc ~docv:"GLOB")
 
-let collect_coverage =
-  let doc = "Validate coverage categories and use them to classify missing checks." in
-  Arg.(value & flag & info ["coverage"] ~doc)
+let coverage_mode =
+  let doc = "Ignore coverage (no, default), use coverage for safety checks only (implicit), also compare coverage categories (explicit), or compare only coverage categories (only)." in
+  let mode = Arg.enum ~docv:"MODE" Ovd_checks.Coverage.modes in
+  Arg.(value & opt mode `No & info ["coverage"] ~doc)
 
 let match_range =
   let enum =  [
@@ -93,5 +94,5 @@ let format =
 let cmd =
   let doc = "Compare OVD checks files." in
   Cmd.make (Cmd.info "compare" ~doc) @@
-  let+ checks_files and+ filter_category and+ filter_path and+ collect_coverage and+ match_range and+ format in
-  compare ~checks_files ~filter_category ~filter_path ~collect_coverage ~match_range ~format
+  let+ checks_files and+ filter_category and+ filter_path and+ coverage_mode and+ match_range and+ format in
+  compare ~checks_files ~filter_category ~filter_path ~coverage_mode ~match_range ~format

@@ -140,8 +140,8 @@ let compare_prepared match_range report1 report2 =
   conflicts
 
 (** Both CLIs report preparation and comparison failures in the same way. *)
-let compare_reports ~collect_coverage ~match_range ~categories report1 report2 =
-  let prepare report = ChecksFile.prepare ~collect_coverage report categories in
+let compare_reports ~coverage_mode ~match_range ~categories report1 report2 =
+  let prepare report = ChecksFile.prepare ~coverage_mode report categories in
   let ( let* ) = Result.bind in
   let* prepared1 = prepare report1 in
   let* prepared2 = prepare report2 in

@@ -49,19 +49,25 @@ let of_file (file : string) =
         msg;
       None
 
-let filter_checks (checks : Check.t list)
-    (filter_error_category : Category.t list) =
-  match filter_error_category with
-  | [] -> checks
-  | _ ->
-      let error_category_set =
-        Hashtbl.of_seq
-          (List.to_seq filter_error_category |> Seq.map (fun el -> (el, ())))
-      in
-      List.filter
-        (fun (check : Check.t) ->
-          Hashtbl.mem error_category_set check.category)
-        checks
+(** Category filters restrict only safety checks. *)
+let filter_checks coverage_mode (checks : Check.t list) (filter_error_category : Category.t list) =
+  let is_coverage (check : Check.t) = Category.is_coverage check.category in
+  let selected =
+    match filter_error_category with
+    | [] -> fun _ -> true
+    | _ ->
+        let category_set =
+          Hashtbl.of_seq
+            (List.to_seq filter_error_category |> Seq.map (fun el -> (el, ())))
+        in
+        fun (check : Check.t) -> Hashtbl.mem category_set check.category
+  in
+  match coverage_mode with
+  | `Only -> List.filter is_coverage checks
+  | `Explicit when filter_error_category = [] -> checks
+  | `Explicit -> List.filter (fun check -> is_coverage check || selected check) checks
+  (* The distinction between Implicit and No is handled in ChecksFile.prepare *)
+  | `Implicit | `No -> List.filter (fun check -> not (is_coverage check) && selected check) checks
 
 module Prepared = struct
   type t = {
@@ -71,7 +77,7 @@ module Prepared = struct
   }
 end
 
-(** Validate that every ordinary check overlaps a reachable program point.
+(** Validate that every safety check overlaps a reachable program point.
     Returns the first validation error, if any. *)
 let validate_checks coverage (report : t) =
   let lookup = Coverage.lookup `Overlap coverage in
@@ -88,19 +94,19 @@ let validate_checks coverage (report : t) =
   in
   List.find_map validate report.checks
 
-(** Apply category filters only to ordinary checks. *)
-let prepare ?(err = Format.err_formatter) ?(collect_coverage = false) (report : t) categories : (Prepared.t, string) result =
+(** Validate coverage before selecting the checks to compare. *)
+let prepare ?(err = Format.err_formatter) ?(coverage_mode : Coverage.mode = `No) (report : t) categories : (Prepared.t, string) result =
   let on_duplicate category range =
     Format.fprintf err "%s: duplicate %s coverage record at %a@."
       report.name (Category.to_string category) Range.pp range
   in
   let prepared coverage =
-    let ordinary = List.filter (fun (check : Check.t) -> not (Category.is_coverage check.category)) report.checks in
-    Ok Prepared.{ name = report.name; checks = filter_checks ordinary categories; coverage }
+    let checks = filter_checks coverage_mode report.checks categories in
+    Ok Prepared.{ name = report.name; checks; coverage }
   in
-  if not collect_coverage then
-    prepared None
-  else
+  match coverage_mode with
+  | `No -> prepared None
+  | `Implicit | `Explicit | `Only ->
     match Coverage.extract ~on_duplicate report.checks with
     | Error range ->
       Error (Format.asprintf "%s: Reachable record at %a has no Executable record with the same range" report.name Range.pp range)

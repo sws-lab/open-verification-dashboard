@@ -30,7 +30,10 @@ struct
 
   let status coverage_lookup pc analyzer_id =
     let checks = AnalyzerMap.find analyzer_id pc.analyzer_checks in
-    if Conflict.ChecksSet.is_empty checks then
+    let missing = Conflict.ChecksSet.is_empty checks in
+    if Category.is_coverage pc.category then
+      if missing then `Unreached else `Safe
+    else if missing then
       match coverage_lookup with
       | None -> `Unreached
       | Some lookup -> lookup pc.category pc.range
@@ -121,14 +124,19 @@ let compare_prepared match_range report1 report2 =
   let lookup2 = missing_status_lookup report2 in
   let conflicts = compare ?lookup1 ?lookup2 match_range report1.checks report2.checks in
 
-  (* Check that no checks were lost. *)
-  let conflict_checks_count =
-    List.fold_left (fun acc (conflict: Conflict.t) ->
-        acc + Conflict.ChecksSet.cardinal conflict.from_po1 + Conflict.ChecksSet.cardinal conflict.from_po2
-      ) 0 conflicts
+  (* Duplicate coverage records are logged during extraction and collapse in
+     ChecksSet. Keep the no-loss assertion for ordinary checks. *)
+  let count_ordinary acc (check : Check.t) =
+    if Category.is_coverage check.category then acc else acc + 1
   in
-  (* TODO: This fails if the original lists contain duplicates. *)
-  assert (conflict_checks_count = List.length report1.checks + List.length report2.checks);
+  let count_compared acc (conflict : Conflict.t) =
+    if Category.is_coverage conflict.category then acc
+    else acc + Conflict.ChecksSet.cardinal conflict.from_po1 + Conflict.ChecksSet.cardinal conflict.from_po2
+  in
+  let input_count =
+    List.fold_left count_ordinary 0 report1.checks + List.fold_left count_ordinary 0 report2.checks
+  in
+  assert (List.fold_left count_compared 0 conflicts = input_count);
   conflicts
 
 (** Both CLIs report preparation and comparison failures in the same way. *)

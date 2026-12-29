@@ -94,6 +94,12 @@ information. Ordinary categories' check ranges are matched against coverage rang
 Missing required coverage information and internal conflicts (ordinary
 check outcomes at unreachable points) cause comparison to fail.
 
+For `Executable` and `Reachable`, comparison is based solely on the
+presence or absence of records, independently of their reported check
+outcomes. Presence is represented by `safe` and absence by `none`.
+Their comparisons appear in the per-file conflicts and `category_results`.
+Only ordinary checks contribute to `global_result`.
+
 ### Coverage and check classifications
 
 By default, `Unreached` means that an analyzer supplied no corresponding check.

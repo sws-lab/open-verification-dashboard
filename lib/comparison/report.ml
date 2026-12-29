@@ -24,7 +24,8 @@ let create po1_name po2_name =
 (** Add a conflict to the report global conflicts table *)
 let add_conflict (report : t) (conflict : Conflict.t) =
   FileConflicts.add_conflict report.conflicts conflict;
-  Meta_status.add_conflict report.global_result conflict;
+  if not (Ovd_checks.Category.is_coverage conflict.category) then
+    Meta_status.add_conflict report.global_result conflict;
   Meta_status.CategoryMap.add_conflict report.category_results conflict
 
 let merge _ _ = failwith "TODO?"

@@ -161,6 +161,57 @@ let () =
 
 let () =
   let open Ovd_comparison in
+  let open Yojson.Safe.Util in
+  let executable = check 1 5 "Executable" in
+  (* Presence determines the comparison status regardless of the input kind. *)
+  let reachable = { (check 1 5 "Reachable") with status = `Warning } in
+  let ordinary = check 1 5 "Division by zero" in
+  let line = [check 0 7 "Executable"; check 0 7 "Reachable"] in
+  (* Include the original coverage checks at the library boundary. *)
+  let include_coverage checks =
+    let report = prepared ~collect_coverage:true checks in
+    {report with checks}
+  in
+  let left = include_coverage [executable; executable; reachable; ordinary] in
+  let right = include_coverage line in
+  let direct = Comparison.compare_prepared `Direct left right in
+  let coverage, safety =
+    List.partition (fun (c : Conflict.t) -> Category.is_coverage c.category) direct
+  in
+  (* Overlapping coverage makes the missing ordinary PO Live, but direct
+     comparison still distinguishes the two ranges for each coverage category. *)
+  assert (List.map (fun (c : Conflict.t) -> c.status_po2) safety = [`Live]);
+  assert (List.length coverage = 4);
+  List.iter (fun (c : Conflict.t) ->
+      assert (c.kind = CoverageDisagreement);
+      assert (Conflict.ChecksSet.cardinal c.from_po1 + Conflict.ChecksSet.cardinal c.from_po2 = 1))
+    coverage;
+  let report conflicts =
+    let result = Report.create "left" "right" in
+    List.iter (Report.add_conflict result) conflicts;
+    Report.yojson_of_t result
+  in
+  let mixed = report direct and only = report coverage in
+  assert (List.length (member "conflicts" mixed |> member "main.c" |> to_list) = 5);
+  assert (member "global_result" mixed = member "global_result" (report safety));
+  assert (member "global_result" only = member "global_result" (report []));
+  let matrix result title =
+    member "category_results" result |> member title |> member "joint_matrix"
+  in
+  let expected = JointMatrix.create () in
+  JointMatrix.add expected `Safe `Unreached;
+  JointMatrix.add expected `Unreached `Safe;
+  let overlap = report (Comparison.compare_prepared `Overlap left right) in
+  let matched = JointMatrix.create () in
+  JointMatrix.add matched `Safe `Safe;
+  List.iter (fun title ->
+      assert (matrix mixed title = JointMatrix.yojson_of_t expected);
+      assert (matrix only title = matrix mixed title);
+      assert (matrix overlap title = JointMatrix.yojson_of_t matched))
+    ["Executable"; "Reachable"]
+
+let () =
+  let open Ovd_comparison in
   assert (Status.yojson_of_t `Live = `String "live");
   assert (Status.meet `Safe `Error = `Live);
   assert (Status.join `Safe `Error = `Warning);

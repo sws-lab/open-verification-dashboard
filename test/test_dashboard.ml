@@ -119,6 +119,22 @@ let () =
       [{safe with status = `Warning}], `Warning ];
   expect (compare ~collect_coverage:false live witness) `Unreached;
   expect (compare ~collect_coverage:false [] [safe]) `Unreached;
+  let expect_kind ~collect_coverage left right expected =
+    List.iter (fun (first, second) ->
+        match compare ~collect_coverage first second with
+        | Ok [conflict] -> assert (conflict.kind = expected)
+        | _ -> assert false)
+      [left, right; right, left]
+  in
+  List.iter (fun check ->
+      let checked = check :: live in
+      expect_kind ~collect_coverage:false checked unreachable CoverageDisagreement;
+      expect_kind ~collect_coverage:true checked unreachable CoverageContradiction;
+      expect_kind ~collect_coverage:false checked live CoverageDisagreement;
+      expect_kind ~collect_coverage:true checked live CheckAsymmetry)
+    [error; {safe with status = `Warning}];
+  expect_kind ~collect_coverage:true witness unreachable CoverageDisagreement;
+  expect_kind ~collect_coverage:true witness live CheckAsymmetry;
   let elsewhere = [check 7 9 "Executable"] in
   assert (Result.is_error (compare ~collect_coverage:true witness elsewhere));
   List.iter (fun coverage_checks ->
@@ -154,9 +170,7 @@ let () =
       assert (Status.meet `Live status = lower);
       assert (Status.meet status `Live = lower);
       assert (Status.join `Live status = upper);
-      assert (Status.join status `Live = upper);
-      assert (CrossStatus.of_statuses `Live status = CoverageDisagreement);
-      assert (CrossStatus.of_statuses status `Live = CoverageDisagreement))
+      assert (Status.join status `Live = upper))
     [`Unreached; `Safe; `Error; `Warning];
   let matrix = JointMatrix.create () in
   JointMatrix.add matrix `Live `Live;
@@ -170,3 +184,26 @@ let () =
   let expected = JointMatrix.create () in
   JointMatrix.add expected `Safe `Safe;
   assert (JointMatrix.t_of_yojson old = expected)
+
+let () =
+  let open Ovd_comparison in
+  let open CrossStatus in
+  let verify left right expected =
+    assert (of_statuses left right = expected);
+    assert (of_statuses right left = expected);
+    let json = yojson_of_t expected in
+    assert (json = `String (show expected));
+    assert (t_of_yojson json = expected)
+  in
+  verify `Safe `Unreached CoverageDisagreement;
+  List.iter (fun status -> verify status `Unreached CoverageContradiction)
+    [`Error; `Warning; `Live];
+  List.iter (fun status -> verify status `Live CheckAsymmetry)
+    [`Safe; `Error; `Warning];
+  let asymmetric = JointMatrix.create () and agreed = JointMatrix.create () in
+  JointMatrix.add asymmetric `Safe `Live;
+  JointMatrix.add asymmetric `Live `Safe;
+  JointMatrix.add agreed `Safe `Safe;
+  assert (JointMatrix.alignment asymmetric = Some 0.);
+  assert (JointMatrix.joint_selectivity asymmetric = None);
+  assert (JointMatrix.alignment (JointMatrix.merge asymmetric agreed) = Some (1. /. 3.))

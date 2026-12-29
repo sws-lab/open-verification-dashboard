@@ -42,7 +42,10 @@ struct
     let status_po1 = status lookup1 pc 1 in
     let status_po2 = status lookup2 pc 2 in
     let kind =
-      CrossStatus.of_statuses status_po1 status_po2
+      match lookup1, lookup2, CrossStatus.of_statuses status_po1 status_po2 with
+      (* Without coverage, Unreached only means the check is absent. *)
+      | None, None, CoverageContradiction -> CrossStatus.CoverageDisagreement
+      | _, _, kind -> kind
     in
     Conflict.{
       kind;

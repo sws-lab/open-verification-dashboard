@@ -94,6 +94,26 @@ information. Ordinary categories' check ranges are matched against coverage rang
 Missing required coverage information and internal conflicts (ordinary
 check outcomes at unreachable points) cause comparison to fail.
 
+### Coverage and check classifications
+
+By default, `Unreached` means that an analyzer supplied no corresponding check.
+A missing check paired with `Safe`, `Warning`, or `Error` is a
+`CoverageDisagreement` in either order.
+
+With `--coverage`, `Unreached` means the analyzer classified the location
+as unreachable. The JSON field `kind` then distinguishes these pairs in
+either order. Stored reports retain their original classifications.
+
+| Kind | One verdict | Other verdict |
+|---|---|---|
+| `CoverageDisagreement` | Safe | Unreached |
+| `CoverageContradiction` | Error, Warning, or Live | Unreached |
+| `CheckAsymmetry` | Safe, Error, or Warning | Live |
+
+For example, Safe / Live means only one analyzer reported a check. It
+contributes to that analyzer's selectivity and counts against alignment.
+Only Safe / Safe counts as agreement on safety.
+
 ## Usage
 
 The dashboard takes two required positional arguments for the proof
